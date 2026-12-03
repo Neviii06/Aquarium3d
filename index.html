@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#04101a" />
+    <title>Virtual Aquarium — a living tank</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div class="diver-name-overlay" id="diverNameOverlay" role="dialog" aria-modal="true" aria-labelledby="diverNameTitle" hidden>
+      <form class="diver-name-card" id="diverNameForm">
+        <div class="diver-name-mark">AQUARIUM MULTIPLAYER</div>
+        <h2 id="diverNameTitle">Name your diver</h2>
+        <p>Choose the name other swimmers will see above your diver.</p>
+        <input id="diverNameInput" type="text" maxlength="20" autocomplete="nickname" placeholder="e.g. CoralExplorer" required />
+        <button class="btn btn-primary" type="submit">Enter aquarium</button>
+      </form>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="tank" aria-label="Virtual aquarium with swimming fish"></canvas>
+      <canvas id="tank3d" aria-label="Virtual aquarium in 3D"></canvas>
+      <div class="fp-mask-3d" id="fpMask3d" aria-hidden="true"></div>
+
+      <div class="topbar">
+        <div class="brand">
+          <h1>Aquarium</h1>
+          <p id="status">a living tank</p>
+        </div>
+        <div class="tools">
+          <div class="clock" id="clock"><span class="dot"></span><span id="clockText">09:00</span></div>
+          <button id="feed" class="btn btn-primary">Feed fish</button>
+          <button id="createLife" class="btn">Create life</button>
+          <button id="soundQuick" class="btn" aria-pressed="false">Sound off</button>
+          <button id="openPanel" class="btn">Customize</button>
+        </div>
+      </div>
+
+      <p class="hint" id="hint">Tap the water to feed · click a fish to meet it · Customize → Camera to swim with them</p>
+
+      <div class="swim-hud" id="swimHud" hidden>
+        <div class="swim-copy">
+          <b id="swimHudTitle">Swimming with the fish</b>
+          <span id="swimHudHint"><kbd>WASD</kbd> / arrows or hold + drag · scroll to zoom</span>
+          <span id="swimOxygen" style="margin-left:12px;font-weight:600;color:#7ee8fa">O2: 100%</span>
+        </div>
+        <div id="multiplayerNotice" style="display:none;padding:6px 12px;margin:8px 0;border-radius:8px;background:rgba(255,100,100,0.15);border:1px solid rgba(255,100,100,0.3);color:#ff9999;font-size:13px;text-align:center;">Multiplayer unavailable — host or join a lobby to connect</div>
+        <button class="btn" id="swimExit" type="button">Surface</button>
+      </div>
+
+      <div class="swim-stick" id="swimStick">
+        <div class="stick-base" id="stickBase" role="group" aria-label="Swim joystick — drag to swim">
+          <div class="stick-knob" id="stickKnob"></div>
+        </div>
+        <span class="stick-label">Swim</span>
+      </div>
+
+      <aside class="panel" id="panel" hidden>
+        <div class="panel-head">
+          <div class="tabs" role="tablist">
+            <button class="tab is-active" data-tab="tank" role="tab">Tank</button>
+            <button class="tab" data-tab="life" role="tab">Life</button>
+            <button class="tab" data-tab="collection" role="tab">Collection</button>
+            <button class="tab" data-tab="design" role="tab">Design</button>
+            <button class="tab" data-tab="camera" role="tab">Camera</button>
+            <button class="tab" data-tab="multiplayer" role="tab">Multiplayer</button>
+            <button class="tab" data-tab="light" role="tab">Light</button>
+            <button class="tab" data-tab="sound" role="tab">Sound</button>
+          </div>
+          <button class="icon-btn" id="closePanel" aria-label="Close panel">&#10005;</button>
+        </div>
+        <div class="panel-body">
+          <section class="pane is-active" data-pane="tank">
+            <h2>Fish species</h2>
+            <div id="speciesList" class="species"></div>
+
+            <h2>Substrate</h2>
+            <div class="swatches" id="sandSwatches"></div>
+
+            <h2>Aquatic plants</h2>
+            <div class="seg" id="plantThemes"></div>
+            <div class="row">
+              <label for="plantDensity">Density</label>
+              <input type="range" id="plantDensity" min="0" max="2" step="1" value="1" />
+            </div>
+
+            <h2>Water effects</h2>
+            <label class="switch"><input type="checkbox" id="bubblesOn" checked /> Bubble stream</label>
+            <label class="switch"><input type="checkbox" id="raysOn" checked /> Light rays &amp; caustics</label>
+            <button class="btn btn-ghost" id="resetTank">Reset to a fresh tank</button>
+          </section>
+
+          <section class="pane" data-pane="life">
+            <h2>Bring something to life</h2>
+            <div class="life-actions">
+              <button class="btn" id="openDraw">Draw a creature</button>
+              <button class="btn" id="openImport">Import an image</button>
+            </div>
+            <p class="muted">
+              Anything you draw or upload becomes a swimmer: it bends as it moves, turns
+              smoothly, gets curious about the cursor, naps at night and chases food with the
+              rest of the tank.
+            </p>
+            <h2>Your creatures</h2>
+            <div id="creatureList" class="creatures"></div>
+          </section>
+
+          <section class="pane" data-pane="collection">
+            <h2>Population</h2>
+            <div class="pop-grid" id="popGrid"></div>
+            <p class="muted small">
+              Feed the tank to discover colour variants. Rare species join the collection after
+              enough meals. Variant chips below recolour the whole shoal of that species.
+            </p>
+
+            <h2>Fish encyclopedia</h2>
+            <div id="speciesCards" class="cards"></div>
+
+            <h2>Residents</h2>
+            <div id="residentList" class="residents"></div>
+          </section>
+
+          <section class="pane" data-pane="design">
+            <h2>Design shop</h2>
+            <div class="shop-balance">
+              <span class="pearl" aria-hidden="true"></span>
+              <b id="pearlCount">20</b>
+              <span>pearls</span>
+              <em>1 pearl per meal eaten</em>
+            </div>
+            <div id="shopGrid" class="shop-grid"></div>
+
+            <h2>Your decor</h2>
+            <div id="ownedDecor" class="owned-decor"></div>
+            <p class="muted small">
+              Press Place, then click the water where the piece should sit. Decor is saved with
+              the tank and stays put when you resize the window.
+            </p>
+
+            <h2>Tank finish</h2>
+            <div class="seg" id="frameOptions"></div>
+            <div class="row finish-row">
+              <label>Water tint</label>
+              <div class="seg" id="tintOptions"></div>
+            </div>
+          </section>
+
+          <section class="pane" data-pane="camera">
+            <h2>View</h2>
+            <div class="seg vertical" id="cameraModes"></div>
+            <label class="switch"><input type="checkbox" id="swimFirst" /> First-person swim view</label>
+            <p class="muted small">
+              Free camera and Dive view: drag to pan, scroll to zoom, shift-drag (or right-drag) to
+              tilt. Swim with fish is the painted side-on view: steer with WASD, the arrow keys, a
+              finger joystick on touch screens, or by holding and dragging. 3D swim puts you inside
+              a real Three.js tank — look around by dragging, swim with WASD or the joystick, and use
+              Space / Shift to rise or sink. First-person hides the diver and puts the camera behind
+              the mask; turn it off for the third-person diver. Press Esc or Surface to climb out.
+              Click any fish in the painted tank to open its profile; Follow tracks the selected one.
+            </p>
+            <h2>3D Swim Settings</h2>
+            <div class="seg vertical" id="swim3dSettings">
+              <label>
+                <input type="range" id="swim3dFishDensity" min="1" max="20" step="1" value="8"/> Fish density
+                <span id="swim3dFishDensityValue">8</span>/20
+              </label>
+              <label class="switch"><input type="checkbox" id="swim3dShowFish" checked /> Show fish
+              </label>
+              <label class="switch"><input type="checkbox" id="swim3dShowBubbles" checked /> Show bubbles
+              </label>
+              <label class="switch"><input type="checkbox" id="swim3dShowJoystick" checked /> Show joystick
+              </label>
+              <label>
+                <input type="range" id="swim3dJoystickSensitivity" min="0.1" max="2" step="0.1" value="1.0"/> Joystick sensitivity
+                <span id="swim3dJoystickSensitivityValue">1.0</span>x
+              </label>
+            </div>
+            <h2>Cinema</h2>
+            <button class="btn" id="focusSelected">Focus selected fish</button>
+            <p class="muted small" id="cameraNote">
+              Pick a fish first — click it in the tank or in the residents list.
+            </p>
+            <button class="btn btn-ghost" id="camReset">Reset view</button>
+            <label class="switch"><input type="checkbox" id="cinemaBars" /> Cinematic letterbox</label>
+          </section>
+
+          <section class="pane" data-pane="multiplayer">
+            <h2>Multiplayer Swim</h2>
+            <div class="seg vertical" id="multiplayerSettings">
+              <label class="switch"><input type="checkbox" id="mpEnabled" checked /> Enable multiplayer
+              </label>
+              <label class="switch"><input type="checkbox" id="mpShowOtherDivers" checked /> Show other divers
+              </label>
+              <label>
+                <input type="range" id="mpDemoDiverCount" min="0" max="4" step="1" value="2"/> Demo diver count
+                <span id="mpDemoDiverCountValue">2</span>
+              </label>
+              <label>
+                Server URL (optional): <input type="text" id="mpServerUrl" placeholder="wss://your-host/swim-multiplayer" style="width:200px" />
+              </label>
+            </div>
+
+            <h2>Multiplayer Lobby</h2>
+            <div class="seg vertical" id="mpLobbySettings">
+              <div id="mpLobbyStatus" style="font-size:13px;color:#9ecae9;margin-bottom:8px;">Not connected</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <button class="btn" id="mpHostBtn" type="button">Host Aquarium</button>
+                <button class="btn" id="mpJoinBtn" type="button">Join Aquarium</button>
+                <button class="btn" id="mpLeaveBtn" type="button" style="display:none">Leave</button>
+              </div>
+              <div id="mpLobbyCodeSection" style="display:none;margin-bottom:8px;">
+                <div style="font-size:12px;color:#9ecae9;margin-bottom:4px;">Your lobby code (share with friends):</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input type="text" id="mpLobbyCode" readonly style="width:120px;text-align:center;font-family:monospace;font-size:16px;font-weight:bold;letter-spacing:2px;" />
+                  <button class="btn" id="mpCopyCodeBtn" type="button">Copy</button>
+                </div>
+                <div style="font-size:12px;color:#9ecae9;margin:8px 0 4px;">Or send this invite link:</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input type="text" id="mpInviteLink" readonly aria-label="Invite link" style="flex:1;min-width:0;font-size:12px;" />
+                  <button class="btn" id="mpCopyLinkBtn" type="button">Copy link</button>
+                </div>
+                <div id="mpHostIpDisplay" style="display:none;font-size:12px;color:#9ecae9;margin-top:8px;padding:8px;border-radius:6px;background:rgba(100,180,255,0.1);border:1px solid rgba(100,180,255,0.2);"></div>
+              </div>
+              <div id="mpJoinSection" style="display:none;margin-bottom:8px;">
+                <div style="font-size:12px;color:#9ecae9;margin-bottom:4px;">Enter lobby code:</div>
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+                  <input type="text" id="mpJoinCodeInput" placeholder="ABC123" style="width:120px;text-align:center;font-family:monospace;font-size:16px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;" />
+                  <button class="btn" id="mpJoinConfirmBtn" type="button">Join</button>
+                </div>
+                <div style="font-size:11px;color:#9ecae9;">Tip: if a friend sent you an invite link, just open it — no code needed.</div>
+              </div>
+              <div id="mpLobbyMessage" style="font-size:12px;color:#9ecae9;margin-top:4px;"></div>
+            </div>
+
+            <h2>3D Swim Settings</h2>
+            <div class="seg vertical" id="mpSwim3dSettings">
+              <label>
+                <input type="range" id="mpSwim3dFishDensity" min="1" max="20" step="1" value="8"/> Fish density
+                <span id="mpSwim3dFishDensityValue">8</span>/20
+              </label>
+              <label class="switch"><input type="checkbox" id="mpSwim3dShowFish" checked /> Show fish
+              </label>
+              <label class="switch"><input type="checkbox" id="mpSwim3dShowBubbles" checked /> Show bubbles
+              </label>
+              <label class="switch"><input type="checkbox" id="mpSwim3dShowJoystick" checked /> Show joystick
+              </label>
+              <label>
+                <input type="range" id="mpSwim3dJoystickSensitivity" min="0.1" max="2" step="0.1" value="1.0"/> Joystick sensitivity
+                <span id="mpSwim3dJoystickSensitivityValue">1.0</span>x
+              </label>
+            </div>
+          </section>
+
+          <section class="pane" data-pane="light">
+            <h2>Lighting presets</h2>
+            <div class="seg vertical" id="lightModes"></div>
+            <div class="row">
+              <label for="daySpeed">Cycle length</label>
+              <input type="range" id="daySpeed" min="40" max="600" step="20" value="210" />
+            </div>
+            <p class="muted" id="lightNote">
+              The tank runs a slow sunrise-to-sunset cycle. Lights dim, plants darken and
+              bioluminescence creeps in after dusk.
+            </p>
+          </section>
+
+          <section class="pane" data-pane="sound">
+            <h2>Ambience</h2>
+            <button class="btn btn-primary sound-toggle" id="soundToggle">Enable sound</button>
+            <label class="switch"><input type="checkbox" id="musicOn" checked /> Relaxing background music</label>
+            <label class="switch"><input type="checkbox" id="fxOn" checked /> Water, bubbles &amp; feeding sounds</label>
+            <div class="row">
+              <label for="volume">Volume</label>
+              <input type="range" id="volume" min="0" max="100" step="1" value="55" />
+            </div>
+            <p class="muted small">
+              Sound is generated live in the browser: a low water bed, a slow chord pad, and
+              bubbles that surface with the stream. Nothing is downloaded.
+            </p>
+
+            <h2>Relaxation</h2>
+            <button class="btn" id="relaxBtn">Fullscreen relaxation mode</button>
+            <button class="btn" id="screensaverBtn">Start aquarium screensaver</button>
+            <label class="switch"><input type="checkbox" id="autoSaver" /> Screensaver after 75 s idle</label>
+            <p class="muted small">
+              Both modes hide the interface and hand the tank to the cinematic camera. Move the
+              mouse or press Esc to come back.
+            </p>
+          </section>
+        </div>
+      </aside>
+
+      <div class="fish-card" id="fishCard" hidden>
+        <button class="icon-btn fc-close" id="fcClose" aria-label="Close fish profile">&#10005;</button>
+        <div class="fc-head">
+          <span class="fc-swatch" id="fcSwatch"></span>
+          <div>
+            <h3 id="fcName">Fish</h3>
+            <p id="fcSub">Neon Tetra · Common</p>
+          </div>
+        </div>
+        <div class="traits" id="fcTraits"></div>
+        <p class="fc-mood" id="fcMood"></p>
+        <div class="fc-actions">
+          <button class="btn" id="fcFocus">Focus</button>
+          <button class="btn" id="fcFollow">Follow</button>
+        </div>
+      </div>
+
+      <div class="relax-hint" id="relaxHint" hidden>Click anywhere or press Esc to return</div>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="modal" id="modal" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Create a creature">
+        <button class="icon-btn close" id="modalClose" aria-label="Close">&#10005;</button>
+        <div class="sheet-head">
+          <div class="tabs" role="tablist">
+            <button class="tab is-active" data-sheet="draw" role="tab">Draw</button>
+            <button class="tab" data-sheet="import" role="tab">Import</button>
+          </div>
+          <p class="sheet-title">Make a creature</p>
+        </div>
+
+        <div class="sheet-body">
+          <div class="sheet-pane is-active" data-sheetpane="draw">
+            <div class="canvas-wrap">
+              <canvas id="pad" width="480" height="360"></canvas>
+            </div>
+            <div class="pad-tools">
+              <div class="palette" id="palette"></div>
+              <input type="color" id="padColor" value="#ff8a3d" aria-label="Brush colour" />
+              <div class="tool-range">
+                <span>Brush</span>
+                <input type="range" id="brushSize" min="2" max="42" value="10" />
+              </div>
+              <button class="btn" id="padEraser">Eraser</button>
+              <button class="btn" id="padUndo">Undo</button>
+              <button class="btn" id="padClear">Clear</button>
+            </div>
+            <p class="muted small">Tip: leave empty space around your creature for the best cut-out.</p>
+          </div>
+
+          <div class="sheet-pane" data-sheetpane="import">
+            <label class="drop" id="dropZone">
+              <input type="file" id="fileInput" accept="image/*" hidden />
+              <strong>Choose an image</strong>
+              <span>PNG, JPG or WebP &mdash; or drop a file here</span>
+            </label>
+            <div class="cut-row">
+              <label class="switch"><input type="checkbox" id="cutBg" checked /> Cut out background</label>
+              <div class="tool-range">
+                <span>Tolerance</span>
+                <input type="range" id="cutTol" min="4" max="90" value="30" />
+              </div>
+            </div>
+            <div class="canvas-wrap preview">
+              <canvas id="importPreview" width="480" height="360"></canvas>
+              <p class="preview-empty" id="previewEmpty">Your image preview appears here</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-foot">
+          <label class="name-field">Name<input type="text" id="creatureName" placeholder="My Creature" maxlength="24" /></label>
+          <div class="tool-range grow">
+            <span>Size</span>
+            <input type="range" id="creatureSize" min="28" max="130" value="66" />
+          </div>
+          <label class="switch tiny"><input type="checkbox" id="creatureFlip" /> Mirror</label>
+          <button class="btn btn-primary" id="createCreature">Bring to life</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
