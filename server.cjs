@@ -11,11 +11,18 @@ const url = require('url');
 const { randomUUID } = require('crypto');
 const path = require('path');
 
-const HTTP_PORT = 3003;
-const HTTPS_PORT = 3005;
+// Hosting providers (Render, Railway, Fly, ...) inject the port through PORT.
+// Falling back to 3003 keeps the local `node server.cjs` workflow unchanged.
+const HTTP_PORT = Number(process.env.PORT) || 3003;
+const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3005;
 
 // HTTP server
 const httpServer = http.createServer((req, res) => {
+  if ((req.url || '').split('?')[0] === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, uptime: Math.round(process.uptime()), rooms: rooms.size }));
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'text/plain' });
   res.end('Virtual Aquarium Multiplayer Server (HTTP)');
 });

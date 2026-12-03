@@ -1712,13 +1712,23 @@ export function playFeedSound() {
 // Fish roster replication. The host sends the actual species/custom artwork
 // descriptors; every client then runs the same local 3D swim simulation. This
 // avoids depending on a background tab's throttled animation loop.
+// The relay rejects messages over 1.5 MB (WebSocket close 1009). A roster of
+// custom fish can exceed that, which closed the sender's socket, reconnected,
+// resent the same oversized snapshot and repeated forever. Budget the artwork the
+// same way the server does so a large roster can never trigger that loop.
+const MAX_SNAPSHOT_ARTWORK_CHARS = 1.2 * 1024 * 1024;
+const MAX_SNAPSHOT_ARTWORK_PER_FISH = 400 * 1024;
+
 function serializeFishSnapshot() {
+  let artworkBudget = MAX_SNAPSHOT_ARTWORK_CHARS;
   const fish = world.fish.slice(0, 120).map((f, index) => {
     const custom = f.custom || null;
     let artwork = custom?.dataURL || null;
     if (!artwork && custom?.canvas?.toDataURL) {
       try { artwork = custom.canvas.toDataURL('image/png'); } catch (_) { /* tainted canvas */ }
     }
+    if (artwork && (artwork.length > MAX_SNAPSHOT_ARTWORK_PER_FISH || artwork.length > artworkBudget)) artwork = null;
+    if (artwork) artworkBudget -= artwork.length;
     return {
       id: f.customId ? `custom:${f.customId}:${index}` : `${f.defId || 'fish'}:${index}:${f.name || ''}`,
       defId: f.defId || null,
@@ -2074,7 +2084,10 @@ function resolveLobbyUrl(code) {
   // Optional override from the "Server URL" box: a base such as
   // wss://example.com/swim-multiplayer. Older builds saved a full URL that
   // already ended in a room code, so strip any such suffix before appending.
-  const custom = String(swim3d.settings.multiplayerServerUrl || "").trim();
+  // Netlify embeds VITE_MULTIPLAYER_SERVER_URL at build time, so the hosted
+  // relay is used without every player typing it into the settings box.
+  const custom = String(swim3d.settings.multiplayerServerUrl || "").trim() ||
+    String(import.meta.env?.VITE_MULTIPLAYER_SERVER_URL || "").trim();
   if (/^wss?:\/\//i.test(custom)) {
     let base = custom.replace(/\/+$/, "").replace(/(swim-multiplayer)-[A-Za-z0-9_-]+$/, "$1");
     if (!/swim-multiplayer$/.test(base)) base += "/swim-multiplayer";
@@ -2165,9 +2178,16 @@ function openLobbySocket() {
     try { socket.close(); } catch (_) { /* already closed */ }
     resetNetworkState();
     if (!lobby.wanted) return;
-    if (code === 1013 || code === 4001) {
+    // 1013 room full, 4001 kicked, 4002 this session connected elsewhere and
+    // 1009 sent message too big. Retrying any of these just reconnects into the
+    // same disconnect, which is the join/disconnect/rejoin flapping.
+    if (code === 1013 || code === 4001 || code === 4002 || code === 1009) {
       lobby.wanted = false;
-      setLobbyStatus(code === 1013 ? "That aquarium is full (max 8 divers)." : "The host removed you from this aquarium.", { failed: true });
+      const reason = code === 1013 ? "That aquarium is full (max 8 divers)."
+        : code === 4001 ? "The host removed you from this aquarium."
+        : code === 4002 ? "This diver is already connected in another tab or window. Close it there, then join again."
+        : "The aquarium data is too large to send (custom fish artwork). Remove a custom fish and try again.";
+      setLobbyStatus(reason, { failed: true });
       return;
     }
     scheduleLobbyReconnect();
@@ -2226,9 +2246,13 @@ export function sendMultiplayerUpdate() {
 }
 
 function getStableClientId() {
+  // Per tab, not per browser. localStorage was shared by every tab, so a host
+  // tab and a join tab in the same browser kept taking over each other's session
+  // (the server closes the older socket with 4002) and both reconnected forever.
+  // sessionStorage survives reloads, so a real reconnect still resumes the diver.
   try {
-    let id = localStorage.getItem("aquarium.multiplayer.session");
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem("aquarium.multiplayer.session", id); }
+    let id = sessionStorage.getItem("aquarium.multiplayer.session");
+    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem("aquarium.multiplayer.session", id); }
     return id;
   } catch (_) { return crypto.randomUUID(); }
 }

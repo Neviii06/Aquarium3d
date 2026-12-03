@@ -41,6 +41,13 @@ Save and redeploy. If you later add another trusted frontend domain, append it s
 4. Test fish contributions, chat, decorations, player list, and reconnection.
 5. In browser DevTools → Network → WS, confirm the request to `wss://your-aquarium-server.onrender.com/swim-multiplayer-ROOMCODE` upgrades successfully (HTTP 101).
 
+## If a join keeps connecting, disconnecting and reconnecting
+1. **Server URL not baked into the build.** `VITE_MULTIPLAYER_SERVER_URL` is read at build time; after setting or changing it on Netlify you must trigger a new deploy. Without it the page tries the same origin as Netlify, which has no WebSocket relay and fails immediately.
+2. **Two tabs of the same browser.** Each tab now gets its own diver session id, but a stale tab can still hold the room. Close the other tab before joining, or use two different browsers.
+3. **Relay port.** The relay binds to `PORT` when the host provides one (Render does) and to 3003 locally. If Render reports the service as live but sockets die instantly, check the Render logs for the port line.
+4. **Health check.** `GET /healthz` returns JSON `{ ok: true, ... }`.
+5. **Cold start.** A sleeping free Render service can take 30–60 s to wake; the client retries with growing delays and then stops after about 45 s. Reload and retry once the service is awake.
+
 ## Free-tier limitations
 - Render Free web services spin down after 15 minutes without inbound traffic; the first connection after sleep can take around a minute.
 - Render Free web services have ephemeral filesystems. The current `room-saves/` JSON save implementation is useful while the process is running, but it is NOT durable across restarts, sleep, or deploys. Use a persistent database such as a separately configured hosted Postgres/Supabase database before relying on permanent saved aquariums.
