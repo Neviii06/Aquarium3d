@@ -2080,14 +2080,17 @@ function setLobbyStatus(message, { failed = false } = {}) {
   }
 }
 
+// The aquarium always joins this relay, so nobody has to type a server URL.
+// The "Server URL" setting and VITE_MULTIPLAYER_SERVER_URL still override it.
+export const DEFAULT_MULTIPLAYER_SERVER_URL = "wss://aquarium3d.onrender.com";
+
 function resolveLobbyUrl(code) {
   // Optional override from the "Server URL" box: a base such as
   // wss://example.com/swim-multiplayer. Older builds saved a full URL that
   // already ended in a room code, so strip any such suffix before appending.
-  // Netlify embeds VITE_MULTIPLAYER_SERVER_URL at build time, so the hosted
-  // relay is used without every player typing it into the settings box.
   const custom = String(swim3d.settings.multiplayerServerUrl || "").trim() ||
-    String(import.meta.env?.VITE_MULTIPLAYER_SERVER_URL || "").trim();
+    String(import.meta.env?.VITE_MULTIPLAYER_SERVER_URL || "").trim() ||
+    DEFAULT_MULTIPLAYER_SERVER_URL;
   if (/^wss?:\/\//i.test(custom)) {
     let base = custom.replace(/\/+$/, "").replace(/(swim-multiplayer)-[A-Za-z0-9_-]+$/, "$1");
     if (!/swim-multiplayer$/.test(base)) base += "/swim-multiplayer";

@@ -73,6 +73,7 @@ import {
   normalizeLobbyCode,
   setLobbyStatusListener,
   getLobbyInfo,
+  DEFAULT_MULTIPLAYER_SERVER_URL,
   sendMultiplayerUpdate,
   sendAquariumChat,
   sendSharedDecor,
@@ -1021,7 +1022,8 @@ function buildCameraControls() {
 
   const mpServerUrlInput = $("mpServerUrl");
   if (mpServerUrlInput) {
-    mpServerUrlInput.value = swim3dSettings.multiplayerServerUrl;
+    // Show the relay in use instead of an empty box when nothing was saved.
+    mpServerUrlInput.value = swim3dSettings.multiplayerServerUrl || DEFAULT_MULTIPLAYER_SERVER_URL;
     mpServerUrlInput.addEventListener("change", (event) => {
       setSwim3DSetting("multiplayerServerUrl", event.target.value);
     });

@@ -24,10 +24,10 @@ Import the same GitHub repository as a new site. The included `netlify.toml` set
 After the first deploy, copy the Netlify URL, e.g. `https://your-aquarium.netlify.app`.
 
 ## 4. Set environment variables
-On Netlify, open **Site configuration → Environment variables** and add:
+The frontend already defaults to `wss://aquarium3d.onrender.com`, so this step is optional. To point it at a different relay, open **Site configuration → Environment variables** on Netlify and add:
 - Key: `VITE_MULTIPLAYER_SERVER_URL`
 - Value: `wss://your-aquarium-server.onrender.com`
-Then trigger a new deploy so Vite embeds the value in the frontend build.
+Then trigger a new deploy so Vite embeds the value in the frontend build. Players can also paste a relay in the in-app **Server URL** box, which overrides both.
 
 On Render, open the Web Service **Environment** page and add:
 - Key: `AQUARIUM_ALLOWED_ORIGINS`
